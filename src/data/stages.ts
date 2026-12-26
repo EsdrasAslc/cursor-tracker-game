@@ -94,21 +94,21 @@ export const STAGES: StageDefinition[] = [
     isTutorial: true,
     tutorialSteps: [
       {
-        title: '1. Encoste na Estrela Verde',
+        title: '1. Pegue a Formiguinha',
         description:
-          'Mova o mouse até o círculo verde onde está a formiguinha. Não precisa clicar, é só encostar!',
+          'Leve o mouse até o círculo verde, clique e SEGURE o botão do mouse para pegar a formiguinha!',
         targetProgress: 0,
       },
       {
-        title: '2. Siga pela Ponte Iluminada',
+        title: '2. Arraste pela Ponte',
         description:
-          'Deslize o mouse bem devagarinho seguindo a linha pontilhada, tentando não sair da ponte.',
+          'Sem soltar o botão, arraste a formiguinha devagarinho seguindo a linha pontilhada no meio da ponte.',
         targetProgress: 0.5,
       },
       {
         title: '3. Chegue até a Maçã!',
         description:
-          'Quando a formiguinha alcançar a maçã no final da ponte, você completa a fase e ganha estrelas!',
+          'Leve a formiguinha até a maçã no final da ponte para completar a fase e conquistar 3 estrelas!',
         targetProgress: 1,
       },
     ],

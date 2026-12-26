@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
-import type { AttemptRecord, ChildProfile } from '../../types/game';
+import type { AttemptRecord, ChildProfile, GameMode, InputDevice } from '../../types/game';
 import { STAGES } from '../../data/stages';
 import { formatDuration } from '../../engine/metricsCalculator';
 import { BarComparisonChart, type BarComparisonItem } from './BarComparisonChart';
 import { ClassStageMatrix } from './ClassStageMatrix';
+import { InputDeviceComparisonCard } from './InputDeviceComparisonCard';
 
 type ComparisonMetric = 'accuracy' | 'smoothness' | 'score' | 'duration';
 
 interface ClassComparisonViewProps {
+  mode: GameMode;
   childrenList: ChildProfile[];
   attempts: AttemptRecord[];
   classrooms: string[];
@@ -16,6 +18,7 @@ interface ClassComparisonViewProps {
 }
 
 export function ClassComparisonView({
+  mode,
   childrenList,
   attempts,
   classrooms,
@@ -24,6 +27,7 @@ export function ClassComparisonView({
 }: ClassComparisonViewProps) {
   const [selectedClassroom, setSelectedClassroom] = useState<string>('all');
   const [selectedStageId, setSelectedStageId] = useState<number | 'all'>('all');
+  const [selectedDevice, setSelectedDevice] = useState<InputDevice | 'all'>('all');
   const [metric, setMetric] = useState<ComparisonMetric>('accuracy');
 
   const filteredChildren = useMemo(() => {
@@ -31,14 +35,21 @@ export function ClassComparisonView({
     return childrenList.filter((c) => c.classroom === selectedClassroom);
   }, [childrenList, selectedClassroom]);
 
-  const filteredAttempts = useMemo(() => {
+  const classScopedAttempts = useMemo(() => {
     const childIds = new Set(filteredChildren.map((c) => c.id));
-    return attempts.filter(
-      (a) =>
-        childIds.has(a.childId) &&
-        (selectedStageId === 'all' || a.stageId === selectedStageId)
+    return attempts.filter((a) => childIds.has(a.childId));
+  }, [attempts, filteredChildren]);
+
+  const deviceFilteredAttempts = useMemo(() => {
+    if (selectedDevice === 'all') return classScopedAttempts;
+    return classScopedAttempts.filter((a) => a.inputDevice === selectedDevice);
+  }, [classScopedAttempts, selectedDevice]);
+
+  const filteredAttempts = useMemo(() => {
+    return deviceFilteredAttempts.filter(
+      (a) => selectedStageId === 'all' || a.stageId === selectedStageId
     );
-  }, [attempts, filteredChildren, selectedStageId]);
+  }, [deviceFilteredAttempts, selectedStageId]);
 
   const chartItems: BarComparisonItem[] = useMemo(() => {
     const rows: BarComparisonItem[] = [];
@@ -138,6 +149,22 @@ export function ClassComparisonView({
         </div>
 
         <div className="flex items-center gap-2">
+          <label htmlFor="filter-device" className="text-xs font-extrabold text-slate-500 uppercase">
+            Dispositivo:
+          </label>
+          <select
+            id="filter-device"
+            value={selectedDevice}
+            onChange={(e) => setSelectedDevice(e.target.value as InputDevice | 'all')}
+            className="px-3 py-1.5 rounded-xl border-2 border-slate-200 text-sm font-bold text-slate-700 bg-slate-50 focus:border-indigo-400 focus:outline-none"
+          >
+            <option value="all">Mouse + Touchpad</option>
+            <option value="mouse">🖱️ Apenas Mouse</option>
+            <option value="touchpad">💻 Apenas Touchpad</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2">
           <label htmlFor="filter-stage" className="text-xs font-extrabold text-slate-500 uppercase">
             Fase:
           </label>
@@ -193,10 +220,19 @@ export function ClassComparisonView({
         onSelectItem={onInspectChild}
       />
 
+      {/* Mouse vs Touchpad Insight */}
+      <InputDeviceComparisonCard
+        attempts={classScopedAttempts}
+        mode={mode}
+        scopeLabel={
+          selectedClassroom === 'all' ? 'Todas as turmas' : `Turma ${selectedClassroom}`
+        }
+      />
+
       {/* Matrix Heatmap */}
       <ClassStageMatrix
         childrenList={filteredChildren}
-        attempts={attempts}
+        attempts={deviceFilteredAttempts}
         activeChildId={activeChildId}
         onSelectChildForEvolution={onInspectChild}
       />

@@ -1,5 +1,10 @@
-import { useMemo, useState } from 'react';
-import type { ActiveTab, CursorTrackerGameProps } from './types/game';
+import { useEffect, useMemo, useState } from 'react';
+import type {
+  ActiveTab,
+  CursorTrackerGameProps,
+  GameMode,
+  InputDevice,
+} from './types/game';
 import { STAGES } from './data/stages';
 import { useGameData } from './hooks/useGameData';
 import { useSound } from './hooks/useSound';
@@ -13,11 +18,15 @@ import { StatsDashboard } from './components/stats/StatsDashboard';
  * Root embeddable component for the Cursor Tracker Game subproject.
  * Can be rendered standalone or mounted inside a larger educational platform.
  */
+const INPUT_DEVICE_KEY = 'cursor_tracker_input_device_v1';
+
 export function CursorTrackerGame({
   storageAdapter,
   onAttemptComplete,
   onChildChange,
   initialChild,
+  initialMode = 'trace',
+  initialInputDevice,
   className = '',
 }: CursorTrackerGameProps) {
   const {
@@ -42,8 +51,23 @@ export function CursorTrackerGame({
   const { muted, toggleMute } = useSound();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('stages');
+  const [gameMode, setGameMode] = useState<GameMode>(initialMode);
+  const [inputDevice, setInputDevice] = useState<InputDevice>(() => {
+    if (initialInputDevice) return initialInputDevice;
+    if (typeof window !== 'undefined') {
+      const saved = window.localStorage.getItem(INPUT_DEVICE_KEY);
+      if (saved === 'mouse' || saved === 'touchpad') return saved;
+    }
+    return 'mouse';
+  });
   const [currentStageId, setCurrentStageId] = useState<number>(1);
   const [childModalOpen, setChildModalOpen] = useState<boolean>(!activeChild);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(INPUT_DEVICE_KEY, inputDevice);
+    }
+  }, [inputDevice]);
 
   const currentStage = useMemo(
     () => STAGES.find((s) => s.id === currentStageId) ?? STAGES[0],
@@ -76,7 +100,9 @@ export function CursorTrackerGame({
           setActiveTab(tab);
         }}
         activeChild={activeChild}
-        activeChildStars={activeChildSummary?.totalStars ?? 0}
+        activeChildStars={activeChildSummary?.byMode[gameMode].totalStars ?? 0}
+        inputDevice={inputDevice}
+        onInputDeviceChange={setInputDevice}
         onOpenChildSelector={() => setChildModalOpen(true)}
         muted={muted}
         onToggleMute={toggleMute}
@@ -86,13 +112,17 @@ export function CursorTrackerGame({
         {activeTab === 'stages' && (
           <StageGrid
             stages={STAGES}
+            mode={gameMode}
+            onModeChange={setGameMode}
+            inputDevice={inputDevice}
+            onInputDeviceChange={setInputDevice}
             activeChild={activeChild}
             currentStageId={currentStageId}
             getBestAttempt={(stageId) =>
-              getBestAttemptForStage(activeChild?.id ?? null, stageId)
+              getBestAttemptForStage(activeChild?.id ?? null, stageId, gameMode)
             }
             getAttemptsCount={(stageId) =>
-              getAttemptsCountForStage(activeChild?.id ?? null, stageId)
+              getAttemptsCountForStage(activeChild?.id ?? null, stageId, gameMode)
             }
             onSelectStage={handleSelectStage}
             onOpenChildSelector={() => setChildModalOpen(true)}
@@ -103,6 +133,9 @@ export function CursorTrackerGame({
           <GameArena
             stage={currentStage}
             totalStages={STAGES.length}
+            mode={gameMode}
+            onModeChange={setGameMode}
+            inputDevice={inputDevice}
             activeChild={activeChild}
             allAttempts={attempts}
             onRecordAttempt={recordAttempt}
@@ -119,6 +152,7 @@ export function CursorTrackerGame({
             attempts={attempts}
             classrooms={classrooms}
             activeChild={activeChild}
+            initialMode={gameMode}
             onGoPlay={() => setActiveTab('stages')}
             onOpenChildSelector={() => setChildModalOpen(true)}
           />

@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Award, Clock, Crosshair, Activity } from 'lucide-react';
-import type { AttemptRecord, ChildProfile } from '../../types/game';
+import type { AttemptRecord, ChildProfile, GameMode, InputDevice } from '../../types/game';
 import { STAGES } from '../../data/stages';
 import { formatDuration } from '../../engine/metricsCalculator';
 import { KpiCard } from './KpiCard';
 import { EvolutionLineChart } from './EvolutionLineChart';
 import { AttemptHistoryTable } from './AttemptHistoryTable';
+import { InputDeviceComparisonCard } from './InputDeviceComparisonCard';
 
 interface ChildEvolutionViewProps {
+  mode: GameMode;
   childrenList: ChildProfile[];
   attempts: AttemptRecord[];
   selectedChildId: string | null;
@@ -15,12 +17,14 @@ interface ChildEvolutionViewProps {
 }
 
 export function ChildEvolutionView({
+  mode,
   childrenList,
   attempts,
   selectedChildId,
   onSelectChildId,
 }: ChildEvolutionViewProps) {
   const [stageFilter, setStageFilter] = useState<number | 'all'>('all');
+  const [deviceFilter, setDeviceFilter] = useState<InputDevice | 'all'>('all');
 
   const currentChild = useMemo(() => {
     return (
@@ -34,9 +38,12 @@ export function ChildEvolutionView({
   }, [attempts, currentChild]);
 
   const filteredAttempts = useMemo(() => {
-    if (stageFilter === 'all') return allChildAttempts;
-    return allChildAttempts.filter((a) => a.stageId === stageFilter);
-  }, [allChildAttempts, stageFilter]);
+    return allChildAttempts.filter(
+      (a) =>
+        (stageFilter === 'all' || a.stageId === stageFilter) &&
+        (deviceFilter === 'all' || a.inputDevice === deviceFilter)
+    );
+  }, [allChildAttempts, stageFilter, deviceFilter]);
 
   if (!currentChild) return null;
 
@@ -79,6 +86,22 @@ export function ChildEvolutionView({
                   {c.avatarEmoji} {c.name} ({c.classroom})
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="select-device-child" className="text-xs font-extrabold text-slate-500 uppercase">
+              Dispositivo:
+            </label>
+            <select
+              id="select-device-child"
+              value={deviceFilter}
+              onChange={(e) => setDeviceFilter(e.target.value as InputDevice | 'all')}
+              className="px-3 py-1.5 rounded-xl border-2 border-slate-200 text-sm font-bold text-slate-700 bg-slate-50 focus:border-indigo-400 focus:outline-none"
+            >
+              <option value="all">Mouse + Touchpad</option>
+              <option value="mouse">🖱️ Apenas Mouse</option>
+              <option value="touchpad">💻 Apenas Touchpad</option>
             </select>
           </div>
 
@@ -139,6 +162,13 @@ export function ChildEvolutionView({
           accentClasses="bg-sky-50 text-sky-600"
         />
       </div>
+
+      {/* Mouse vs Touchpad comparison for this child */}
+      <InputDeviceComparisonCard
+        attempts={allChildAttempts}
+        mode={mode}
+        scopeLabel={currentChild.name}
+      />
 
       {/* Line Chart */}
       <EvolutionLineChart attempts={filteredAttempts} childName={currentChild.name} />

@@ -1,15 +1,59 @@
 import { CheckCircle2, HelpCircle } from 'lucide-react';
-import type { GamePhase, StageDefinition } from '../../types/game';
+import type { GameMode, GamePhase, StageDefinition, TutorialStep } from '../../types/game';
 
 interface TutorialOverlayProps {
   stage: StageDefinition;
+  mode: GameMode;
   phase: GamePhase;
   progress: number;
 }
 
-export function TutorialOverlay({ stage, phase, progress }: TutorialOverlayProps) {
-  if (!stage.isTutorial || !stage.tutorialSteps) return null;
+const TRACE_TUTORIAL_STEPS: TutorialStep[] = [
+  {
+    title: '1. Encoste na Formiguinha',
+    description:
+      'Mova o mouse até o círculo verde onde está a formiguinha. Não precisa clicar, é só encostar!',
+    targetProgress: 0,
+  },
+  {
+    title: '2. Siga pela Ponte',
+    description:
+      'Deslize o mouse bem devagarinho seguindo a linha pontilhada no centro, sem sair da ponte.',
+    targetProgress: 0.5,
+  },
+  {
+    title: '3. Chegue até a Maçã!',
+    description:
+      'Quando a formiguinha alcançar a maçã no final da ponte, você completa a fase e ganha estrelas!',
+    targetProgress: 1,
+  },
+];
 
+const DRAG_TUTORIAL_STEPS: TutorialStep[] = [
+  {
+    title: '1. Pegue a Formiguinha',
+    description:
+      'Leve o mouse até o círculo verde, clique e SEGURE o botão do mouse para pegar a formiguinha!',
+    targetProgress: 0,
+  },
+  {
+    title: '2. Arraste pela Ponte',
+    description:
+      'Sem soltar o botão, arraste a formiguinha devagarinho seguindo a linha pontilhada no meio da ponte.',
+    targetProgress: 0.5,
+  },
+  {
+    title: '3. Chegue até a Maçã!',
+    description:
+      'Leve a formiguinha até a maçã no final da ponte para completar a fase e conquistar 3 estrelas!',
+    targetProgress: 1,
+  },
+];
+
+export function TutorialOverlay({ stage, mode, phase, progress }: TutorialOverlayProps) {
+  if (!stage.isTutorial) return null;
+
+  const steps = mode === 'drag' ? DRAG_TUTORIAL_STEPS : TRACE_TUTORIAL_STEPS;
   const activeStepIndex =
     phase === 'idle' ? 0 : phase === 'completed' ? 3 : progress >= 0.85 ? 2 : 1;
 
@@ -21,16 +65,18 @@ export function TutorialOverlay({ stage, phase, progress }: TutorialOverlayProps
         </span>
         <div>
           <h3 className="font-display font-bold text-sm sm:text-base text-emerald-900">
-            Tutorial Interativo — Como Jogar
+            Tutorial Interativo — {mode === 'drag' ? 'Modo Pegar e Arrastar' : 'Modo Apenas Traçado'}
           </h3>
           <p className="text-xs font-semibold text-emerald-700">
-            Acompanhe os 3 passinhos abaixo enquanto mexe o mouse na tela!
+            {mode === 'drag'
+              ? 'Acompanhe os 3 passinhos abaixo enquanto segura e arrasta na tela!'
+              : 'Acompanhe os 3 passinhos abaixo enquanto desliza o mouse na tela!'}
           </p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-        {stage.tutorialSteps.map((step, idx) => {
+        {steps.map((step, idx) => {
           const isDone = activeStepIndex > idx;
           const isActive = activeStepIndex === idx;
           return (

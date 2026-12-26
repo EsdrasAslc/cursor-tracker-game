@@ -22,9 +22,16 @@ export class LocalStorageAdapter implements StorageAdapter {
       const raw = window.localStorage.getItem(this.key);
       if (!raw) return EMPTY_DATA;
       const parsed = JSON.parse(raw) as Partial<StorageData>;
+      const normalizedAttempts: AttemptRecord[] = Array.isArray(parsed.attempts)
+        ? parsed.attempts.map((a) => ({
+            ...a,
+            mode: a.mode === 'drag' ? 'drag' : 'trace',
+            inputDevice: a.inputDevice === 'touchpad' ? 'touchpad' : 'mouse',
+          }))
+        : [];
       return {
         children: Array.isArray(parsed.children) ? parsed.children : [],
-        attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
+        attempts: normalizedAttempts,
         activeChildId: typeof parsed.activeChildId === 'string' ? parsed.activeChildId : null,
       };
     } catch {
@@ -55,6 +62,8 @@ export function buildCsvReport(children: ChildProfile[], attempts: AttemptRecord
     'Data/Hora',
     'Criança',
     'Turma',
+    'Modo',
+    'Dispositivo',
     'Fase',
     'Título da Fase',
     'Precisão (%)',
@@ -72,6 +81,8 @@ export function buildCsvReport(children: ChildProfile[], attempts: AttemptRecord
       new Date(a.timestamp).toLocaleString('pt-BR'),
       child?.name ?? 'Desconhecida',
       child?.classroom ?? '-',
+      a.mode === 'drag' ? 'Pegar e Arrastar' : 'Apenas Traçado',
+      a.inputDevice === 'touchpad' ? 'Touchpad' : 'Mouse',
       String(a.stageId),
       stage?.title ?? `Fase ${a.stageId}`,
       String(a.accuracy),

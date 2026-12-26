@@ -116,6 +116,7 @@ export function computeAttemptDelta(
       (a) =>
         a.childId === current.childId &&
         a.stageId === current.stageId &&
+        a.mode === current.mode &&
         a.id !== current.id &&
         new Date(a.timestamp).getTime() <= new Date(current.timestamp).getTime()
     )

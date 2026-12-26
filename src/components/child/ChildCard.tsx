@@ -9,7 +9,7 @@ interface ChildCardProps {
 }
 
 export function ChildCard({ summary, isActive, onSelect, onDelete }: ChildCardProps) {
-  const { child, completedStagesCount, totalStars, totalAttempts, avgAccuracy } = summary;
+  const { child, totalStars, totalAttempts, byMode } = summary;
 
   return (
     <div
@@ -46,9 +46,14 @@ export function ChildCard({ summary, isActive, onSelect, onDelete }: ChildCardPr
         <p className="text-xs font-semibold text-slate-500">{child.classroom}</p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs font-bold text-slate-600">
           <span>⭐ {totalStars}</span>
-          <span>🏁 {completedStagesCount}/10 fases</span>
+          <span title="Fases concluídas no modo Apenas Traçado">
+            🖱️ {byMode.trace.completedStagesCount}/10
+          </span>
+          <span title="Fases concluídas no modo Pegar e Arrastar">
+            ✊ {byMode.drag.completedStagesCount}/10
+          </span>
           {totalAttempts > 0 && (
-            <span className="text-emerald-600">🎯 {avgAccuracy}% precisão</span>
+            <span className="text-slate-400">{totalAttempts} jogadas</span>
           )}
         </div>
       </div>

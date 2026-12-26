@@ -76,6 +76,11 @@ class SoundEngine {
       this.playTone(n, 0.26, 'triangle', 0.15, idx * 0.09);
     });
   }
+
+  playPageTurn() {
+    this.playTone(440, 0.1, 'sine', 0.1, 0);
+    this.playTone(587.33, 0.14, 'sine', 0.1, 0.06);
+  }
 }
 
 export const soundEngine = new SoundEngine();

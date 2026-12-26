@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Download,
   Gamepad2,
@@ -7,10 +7,11 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import type { AttemptRecord, ChildProfile } from '../../types/game';
+import type { AttemptRecord, ChildProfile, GameMode } from '../../types/game';
 import { buildCsvReport } from '../../services/storageService';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
+import { ModeSwitcher } from '../game/ModeSwitcher';
 import { KpiCard } from './KpiCard';
 import { ClassComparisonView } from './ClassComparisonView';
 import { ChildEvolutionView } from './ChildEvolutionView';
@@ -20,6 +21,7 @@ interface StatsDashboardProps {
   attempts: AttemptRecord[];
   classrooms: string[];
   activeChild: ChildProfile | null;
+  initialMode?: GameMode;
   onGoPlay: () => void;
   onOpenChildSelector: () => void;
 }
@@ -29,12 +31,20 @@ export function StatsDashboard({
   attempts,
   classrooms,
   activeChild,
+  initialMode = 'trace',
   onGoPlay,
   onOpenChildSelector,
 }: StatsDashboardProps) {
+  const [selectedMode, setSelectedMode] = useState<GameMode>(initialMode);
   const [view, setView] = useState<'class' | 'individual'>('class');
   const [inspectedChildId, setInspectedChildId] = useState<string | null>(
     activeChild?.id ?? childrenList[0]?.id ?? null
+  );
+
+  // Separate attempts strictly by the selected minigame mode
+  const modeAttempts = useMemo(
+    () => attempts.filter((a) => a.mode === selectedMode),
+    [attempts, selectedMode]
   );
 
   const handleExportCsv = () => {
@@ -49,10 +59,11 @@ export function StatsDashboard({
   };
 
   const overallAccuracy =
-    attempts.length > 0
-      ? Math.round(attempts.reduce((s, a) => s + a.accuracy, 0) / attempts.length)
+    modeAttempts.length > 0
+      ? Math.round(modeAttempts.reduce((s, a) => s + a.accuracy, 0) / modeAttempts.length)
       : 0;
-  const totalStarsEarned = attempts.reduce((s, a) => s + a.stars, 0);
+  const totalStarsEarned = modeAttempts.reduce((s, a) => s + a.stars, 0);
+  const modeLabel = selectedMode === 'drag' ? 'Pegar e Arrastar' : 'Apenas Traçado';
 
   if (childrenList.length === 0) {
     return (
@@ -78,7 +89,7 @@ export function StatsDashboard({
             Painel de Estatísticas e Evolução
           </h2>
           <p className="text-sm font-semibold text-slate-500">
-            Compare o desempenho entre as crianças da turma e acompanhe o progresso individual a cada jogada.
+            Cada modo possui estatísticas e conclusões próprias, com análise separada entre Mouse e Touchpad.
           </p>
         </div>
 
@@ -104,7 +115,15 @@ export function StatsDashboard({
         </div>
       </div>
 
-      {/* Top Overview KPIs */}
+      {/* Prominent Mode Switcher for Distinct Mode Statistics */}
+      <div className="space-y-2">
+        <div className="text-xs font-extrabold uppercase tracking-wide text-slate-500 px-1">
+          Estatísticas do Modo
+        </div>
+        <ModeSwitcher mode={selectedMode} onChange={setSelectedMode} variant="cards" />
+      </div>
+
+      {/* Top Overview KPIs (scoped to selected mode) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <KpiCard
           label="Crianças na Turma"
@@ -114,23 +133,23 @@ export function StatsDashboard({
           accentClasses="bg-indigo-50 text-indigo-600"
         />
         <KpiCard
-          label="Jogadas Concluídas"
-          value={attempts.length}
-          sublabel="Todas as fases"
+          label="Jogadas no Modo"
+          value={modeAttempts.length}
+          sublabel={modeLabel}
           icon={<Gamepad2 className="w-6 h-6" />}
           accentClasses="bg-sky-50 text-sky-600"
         />
         <KpiCard
-          label="Precisão Média Geral"
+          label="Precisão Média"
           value={`${overallAccuracy}%`}
-          sublabel="Média da turma"
+          sublabel={modeLabel}
           icon={<TrendingUp className="w-6 h-6" />}
           accentClasses="bg-emerald-50 text-emerald-600"
         />
         <KpiCard
           label="Estrelas Coletadas"
           value={totalStarsEarned}
-          sublabel="Somatório geral"
+          sublabel={modeLabel}
           icon={<Star className="w-6 h-6" />}
           accentClasses="bg-amber-50 text-amber-600"
         />
@@ -169,11 +188,11 @@ export function StatsDashboard({
         </button>
       </div>
 
-      {attempts.length === 0 ? (
+      {modeAttempts.length === 0 ? (
         <EmptyState
-          emoji="🎮"
-          title="Pronto para a primeira jogada!"
-          description="As crianças já estão cadastradas, mas ainda não há fases concluídas. Vamos jogar a Fase 1 (Tutorial)!"
+          emoji={selectedMode === 'drag' ? '✊' : '🖱️'}
+          title={`Nenhuma jogada no modo ${modeLabel} ainda`}
+          description={`As estatísticas de ${modeLabel} são separadas do outro modo. Jogue a primeira fase neste modo para começar a acompanhar a evolução!`}
           action={
             <Button variant="success" onClick={onGoPlay} icon={<Gamepad2 className="w-4 h-4" />}>
               Ir para as Fases
@@ -182,8 +201,9 @@ export function StatsDashboard({
         />
       ) : view === 'class' ? (
         <ClassComparisonView
+          mode={selectedMode}
           childrenList={childrenList}
-          attempts={attempts}
+          attempts={modeAttempts}
           classrooms={classrooms}
           activeChildId={activeChild?.id ?? null}
           onInspectChild={(childId) => {
@@ -193,8 +213,9 @@ export function StatsDashboard({
         />
       ) : (
         <ChildEvolutionView
+          mode={selectedMode}
           childrenList={childrenList}
-          attempts={attempts}
+          attempts={modeAttempts}
           selectedChildId={inspectedChildId ?? activeChild?.id ?? childrenList[0]?.id ?? null}
           onSelectChildId={setInspectedChildId}
         />

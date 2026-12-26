@@ -5,6 +5,10 @@ export interface Point {
 
 export type StageDifficulty = 'tutorial' | 'facil' | 'medio' | 'dificil' | 'desafio';
 
+export type GameMode = 'trace' | 'drag';
+
+export type InputDevice = 'mouse' | 'touchpad';
+
 export interface StageTheme {
   skyFrom: string;
   skyTo: string;
@@ -31,6 +35,33 @@ export interface TutorialStep {
   title: string;
   description: string;
   targetProgress: number; // 0..1 position to highlight
+}
+
+export interface StoryChapter {
+  id: number;
+  title: string;
+  subtitle: string;
+  emoji: string;
+  stageIds: number[];
+  bannerGradient: string;
+}
+
+export interface CutsceneSlide {
+  speakerEmoji: string;
+  speakerName: string;
+  headline: string;
+  text: string;
+  sceneEmojis: string[];
+  highlightEmoji?: string;
+}
+
+export interface StageStory {
+  stageId: number;
+  chapterId: number;
+  introSlides: CutsceneSlide[];
+  victoryMessage: string;
+  /** Optional grand finale slides shown after completing the final stage */
+  finaleSlides?: CutsceneSlide[];
 }
 
 export interface StageDefinition {
@@ -67,6 +98,8 @@ export interface AttemptRecord {
   id: string;
   childId: string;
   stageId: number;
+  mode: GameMode;
+  inputDevice: InputDevice;
   timestamp: string;
   durationMs: number;
   accuracy: number; // 0..100
@@ -120,6 +153,10 @@ export interface CursorTrackerGameProps {
   onChildChange?: (child: ChildProfile | null) => void;
   /** Optional pre-selected child from the host platform */
   initialChild?: ChildProfile;
+  /** Optional initial minigame mode ('trace' or 'drag') */
+  initialMode?: GameMode;
+  /** Optional initial pointer device ('mouse' or 'touchpad') */
+  initialInputDevice?: InputDevice;
   /** Optional extra wrapper classes */
   className?: string;
 }

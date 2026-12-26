@@ -1,12 +1,15 @@
 import { BarChart3, Gamepad2, Map, Volume2, VolumeX } from 'lucide-react';
-import type { ActiveTab, ChildProfile } from '../../types/game';
+import type { ActiveTab, ChildProfile, InputDevice } from '../../types/game';
 import { ActiveChildBadge } from './ActiveChildBadge';
+import { InputDeviceSwitcher } from '../ui/InputDeviceSwitcher';
 
 interface AppHeaderProps {
   activeTab: ActiveTab;
   onTabChange: (tab: ActiveTab) => void;
   activeChild: ChildProfile | null;
   activeChildStars: number;
+  inputDevice: InputDevice;
+  onInputDeviceChange: (device: InputDevice) => void;
   onOpenChildSelector: () => void;
   muted: boolean;
   onToggleMute: () => void;
@@ -23,6 +26,8 @@ export function AppHeader({
   onTabChange,
   activeChild,
   activeChildStars,
+  inputDevice,
+  onInputDeviceChange,
   onOpenChildSelector,
   muted,
   onToggleMute,
@@ -76,6 +81,13 @@ export function AppHeader({
 
         {/* Right Controls */}
         <div className="flex items-center gap-2 order-2 sm:order-3">
+          <div className="hidden lg:block">
+            <InputDeviceSwitcher
+              device={inputDevice}
+              onChange={onInputDeviceChange}
+              size="sm"
+            />
+          </div>
           <ActiveChildBadge
             child={activeChild}
             totalStars={activeChildStars}

@@ -1,24 +1,27 @@
 import {
   ArrowLeft,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
-  Clock,
-  Crosshair,
   RotateCcw,
-  Sparkles,
-  AlertTriangle,
 } from 'lucide-react';
-import type { LiveGameMetrics, StageDefinition } from '../../types/game';
-import { formatDuration } from '../../engine/metricsCalculator';
+import type { GameMode, GamePhase, LiveGameMetrics, StageDefinition } from '../../types/game';
 import { DifficultyBadge } from '../stages/DifficultyBadge';
 import { Button } from '../ui/Button';
 import { ProgressBar } from '../ui/ProgressBar';
+import { ModeSwitcher } from './ModeSwitcher';
+import { StarCoachTip } from './StarCoachTip';
 
 interface GameHudProps {
   stage: StageDefinition;
   totalStages: number;
+  mode: GameMode;
+  onModeChange: (mode: GameMode) => void;
+  phase: GamePhase;
+  isDragging?: boolean;
   metrics: LiveGameMetrics;
   onReset: () => void;
+  onOpenStory: () => void;
   onBackToStages: () => void;
   onPrevStage: () => void;
   onNextStage: () => void;
@@ -27,17 +30,22 @@ interface GameHudProps {
 export function GameHud({
   stage,
   totalStages,
+  mode,
+  onModeChange,
+  phase,
+  isDragging = false,
   metrics,
   onReset,
+  onOpenStory,
   onBackToStages,
   onPrevStage,
   onNextStage,
 }: GameHudProps) {
   return (
-    <div className="bg-white rounded-3xl border-2 border-slate-200/80 shadow-sm p-4 space-y-3">
-      {/* Top Row: Stage Title & Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div className="bg-white rounded-3xl border-2 border-slate-200/80 shadow-sm p-3.5 sm:p-4 space-y-3">
+      {/* Top Row: Stage Title & Compact Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-3 min-w-0">
           <Button
             variant="secondary"
             size="sm"
@@ -46,23 +54,30 @@ export function GameHud({
           >
             Fases
           </Button>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-extrabold uppercase text-indigo-600">
                 Fase {stage.id} de {totalStages}
               </span>
               <DifficultyBadge difficulty={stage.difficulty} />
-              <span className="text-xs font-bold text-slate-400 hidden sm:inline">
-                · {stage.skillFocus}
-              </span>
             </div>
-            <h2 className="font-display font-bold text-lg sm:text-xl text-slate-800 leading-tight">
+            <h2 className="font-display font-bold text-base sm:text-lg text-slate-800 leading-tight truncate">
               {stage.mascotEmoji} {stage.title}
             </h2>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <ModeSwitcher mode={mode} onChange={onModeChange} variant="compact" />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onOpenStory}
+            title="Ver a história desta fase"
+            icon={<BookOpen className="w-4 h-4 text-indigo-600" />}
+          >
+            <span className="hidden sm:inline">História</span>
+          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -94,59 +109,30 @@ export function GameHud({
         </div>
       </div>
 
-      {/* Bottom Row: Live Telemetry */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-center pt-2 border-t border-slate-100">
-        <div className="col-span-2 sm:col-span-2">
-          <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-500 mb-1">
-            <span>Progresso na Trilha</span>
-            <span>{Math.round(metrics.progress * 100)}%</span>
-          </div>
+      {/* Bottom Row: Clean Visual Progress + Friendly 3-Star Coach Tip */}
+      <div className="pt-2.5 border-t border-slate-100 space-y-2.5">
+        <div className="flex items-center gap-2.5" aria-label="Progresso na trilha">
+          <span className="text-base leading-none select-none" aria-hidden="true">
+            {stage.mascotEmoji}
+          </span>
           <ProgressBar
             value={metrics.progress * 100}
             colorClass="bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500"
             heightClass="h-2.5"
           />
+          <span className="text-base leading-none select-none" aria-hidden="true">
+            {stage.goalEmoji}
+          </span>
         </div>
 
-        <div className="flex items-center gap-2 bg-emerald-50/80 border border-emerald-200/70 rounded-2xl px-3 py-1.5">
-          <Crosshair className="w-4 h-4 text-emerald-600 shrink-0" />
-          <div className="leading-tight">
-            <div className="text-[10px] font-bold text-emerald-700 uppercase">Precisão</div>
-            <div className="text-sm font-extrabold text-emerald-900 tabular-nums">
-              {metrics.accuracy}%
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 bg-sky-50/80 border border-sky-200/70 rounded-2xl px-3 py-1.5">
-          <Clock className="w-4 h-4 text-sky-600 shrink-0" />
-          <div className="leading-tight">
-            <div className="text-[10px] font-bold text-sky-700 uppercase">Tempo</div>
-            <div className="text-sm font-extrabold text-sky-900 tabular-nums">
-              {formatDuration(metrics.elapsedMs)}
-            </div>
-          </div>
-        </div>
-
-        <div
-          className={`flex items-center gap-2 rounded-2xl px-3 py-1.5 border ${
-            metrics.offTrackCount > 0
-              ? 'bg-amber-50 border-amber-200'
-              : 'bg-violet-50/80 border-violet-200/70'
-          }`}
-        >
-          {metrics.offTrackCount > 0 ? (
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-          ) : (
-            <Sparkles className="w-4 h-4 text-violet-600 shrink-0" />
-          )}
-          <div className="leading-tight">
-            <div className="text-[10px] font-bold text-slate-600 uppercase">Saídas</div>
-            <div className="text-sm font-extrabold text-slate-800 tabular-nums">
-              {metrics.offTrackCount}
-            </div>
-          </div>
-        </div>
+        <StarCoachTip
+          mode={mode}
+          phase={phase}
+          isDragging={isDragging}
+          metrics={metrics}
+          mascotName={stage.mascotName}
+          goalEmoji={stage.goalEmoji}
+        />
       </div>
     </div>
   );

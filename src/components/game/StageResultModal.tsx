@@ -1,12 +1,19 @@
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
   RotateCcw,
+  Sparkles,
   TrendingDown,
   TrendingUp,
   Users,
 } from 'lucide-react';
-import type { ChildProfile, StageDefinition } from '../../types/game';
+import type {
+  ChildProfile,
+  GameMode,
+  InputDevice,
+  StageDefinition,
+} from '../../types/game';
 import type { CompletedRunResult } from '../../hooks/useCursorTracker';
 import type { AttemptDelta } from '../../engine/metricsCalculator';
 import { formatDuration } from '../../engine/metricsCalculator';
@@ -18,12 +25,17 @@ import { ConfettiBurst } from './ConfettiBurst';
 interface StageResultModalProps {
   open: boolean;
   stage: StageDefinition;
+  mode: GameMode;
+  inputDevice: InputDevice;
+  victoryStory?: string;
+  hasFinale?: boolean;
   hasNextStage: boolean;
   child: ChildProfile | null;
   result: CompletedRunResult | null;
   delta: AttemptDelta | null;
   onReplay: () => void;
   onNextStage: () => void;
+  onOpenFinale?: () => void;
   onSwitchChild: () => void;
   onViewStats: () => void;
 }
@@ -31,12 +43,17 @@ interface StageResultModalProps {
 export function StageResultModal({
   open,
   stage,
+  mode,
+  inputDevice,
+  victoryStory,
+  hasFinale = false,
   hasNextStage,
   child,
   result,
   delta,
   onReplay,
   onNextStage,
+  onOpenFinale,
   onSwitchChild,
   onViewStats,
 }: StageResultModalProps) {
@@ -60,12 +77,25 @@ export function StageResultModal({
         </h3>
         {child && (
           <p className="text-xs font-extrabold text-indigo-600 mt-1">
-            {child.avatarEmoji} {child.name} · Fase {stage.id}: {stage.title}
+            {child.avatarEmoji} {child.name} · Fase {stage.id}: {stage.title} ·{' '}
+            {mode === 'drag' ? '✊ Pegar e Arrastar' : '🖱️ Apenas Traçado'} ·{' '}
+            {inputDevice === 'touchpad' ? '💻 Touchpad' : '🖱️ Mouse'}
           </p>
         )}
         <p className="text-sm text-slate-600 mt-2 max-w-sm mx-auto">
           {result.feedbackMessage}
         </p>
+
+        {victoryStory && (
+          <div className="mt-3.5 bg-gradient-to-r from-indigo-50 via-violet-50 to-amber-50 border border-indigo-200/80 rounded-2xl p-3 text-left flex items-start gap-2.5">
+            <span className="w-7 h-7 rounded-xl bg-white border border-indigo-200 flex items-center justify-center shrink-0 mt-0.5">
+              <Sparkles className="w-4 h-4 text-amber-500" />
+            </span>
+            <p className="text-xs sm:text-sm font-bold text-indigo-950 leading-snug">
+              {victoryStory}
+            </p>
+          </div>
+        )}
 
         {/* Metrics Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-5">
@@ -149,6 +179,14 @@ export function StageResultModal({
                 icon={<ArrowRight className="w-4 h-4" />}
               >
                 Próxima Fase
+              </Button>
+            ) : hasFinale && onOpenFinale ? (
+              <Button
+                variant="warning"
+                onClick={onOpenFinale}
+                icon={<BookOpen className="w-4 h-4" />}
+              >
+                Ver Final da História!
               </Button>
             ) : (
               <Button

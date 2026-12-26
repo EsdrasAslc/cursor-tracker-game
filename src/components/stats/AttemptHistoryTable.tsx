@@ -36,6 +36,7 @@ export function AttemptHistoryTable({
           <thead>
             <tr className="border-b-2 border-slate-100 text-[11px] font-extrabold text-slate-500 uppercase">
               <th className="py-2.5 pr-3">Quando</th>
+              <th className="py-2.5 px-2">Dispositivo</th>
               <th className="py-2.5 px-2">Fase</th>
               <th className="py-2.5 px-2">Estrelas</th>
               <th className="py-2.5 px-2">Precisão</th>
@@ -56,6 +57,17 @@ export function AttemptHistoryTable({
                   <td className="py-2.5 pr-3 text-slate-500 whitespace-nowrap">
                     {date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}{' '}
                     {date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                  </td>
+                  <td className="py-2.5 px-2 whitespace-nowrap">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                        att.inputDevice === 'touchpad'
+                          ? 'bg-violet-100 text-violet-700'
+                          : 'bg-sky-100 text-sky-700'
+                      }`}
+                    >
+                      {att.inputDevice === 'touchpad' ? '💻 Touchpad' : '🖱️ Mouse'}
+                    </span>
                   </td>
                   <td className="py-2.5 px-2 font-extrabold text-slate-800 whitespace-nowrap">
                     {stage?.mascotEmoji} F{att.stageId} · {stage?.title}

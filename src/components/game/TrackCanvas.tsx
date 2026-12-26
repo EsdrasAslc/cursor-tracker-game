@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import type { GamePhase, LiveGameMetrics, Point, StageDefinition } from '../../types/game';
+import type {
+  GameMode,
+  GamePhase,
+  LiveGameMetrics,
+  Point,
+  StageDefinition,
+} from '../../types/game';
 import {
   ARENA_HEIGHT,
   ARENA_WIDTH,
@@ -11,25 +17,34 @@ import { CursorMascot } from './CursorMascot';
 
 interface TrackCanvasProps {
   stage: StageDefinition;
+  mode: GameMode;
   phase: GamePhase;
+  isDragging: boolean;
   currentIndex: number;
-  cursorPoint: Point | null;
+  mascotPoint: Point;
   userTrail: Point[];
   metrics: LiveGameMetrics;
-  onPointerPosition: (point: Point) => void;
+  onPointerDown: (point: Point) => boolean;
+  onPointerMove: (point: Point) => void;
+  onPointerUp: () => void;
 }
 
 export function TrackCanvas({
   stage,
+  mode,
   phase,
+  isDragging,
   currentIndex,
-  cursorPoint,
+  mascotPoint,
   userTrail,
   metrics,
-  onPointerPosition,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
 }: TrackCanvasProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [demoFraction, setDemoFraction] = useState(0);
+  const isDragMode = mode === 'drag';
 
   // Tutorial animated demo hand gliding along the track during idle state
   useEffect(() => {
@@ -59,23 +74,68 @@ export function TrackCanvas({
   const anchorPoint = stage.points[Math.min(currentIndex, stage.points.length - 1)];
   const demoPoint = getPointAtFraction(stage.points, demoFraction);
 
-  const handlePointer = (e: PointerEvent<SVGSVGElement>) => {
+  const toLogicalPoint = (e: PointerEvent<SVGSVGElement>): Point | null => {
     const svg = svgRef.current;
-    if (!svg) return;
+    if (!svg) return null;
     const rect = svg.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
+    if (rect.width === 0 || rect.height === 0) return null;
 
-    const x = ((e.clientX - rect.left) / rect.width) * ARENA_WIDTH;
-    const y = ((e.clientY - rect.top) / rect.height) * ARENA_HEIGHT;
-    onPointerPosition({ x, y });
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * ARENA_WIDTH,
+      y: ((e.clientY - rect.top) / rect.height) * ARENA_HEIGHT,
+    };
   };
 
-  const borderGlowClass =
-    phase === 'playing' && metrics.isOffTrack
-      ? 'border-orange-400 ring-4 ring-orange-200/80'
-      : phase === 'completed'
-        ? 'border-emerald-400 ring-4 ring-emerald-200'
+  const handleSvgPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    const pt = toLogicalPoint(e);
+    if (!pt) return;
+    const grabbed = onPointerDown(pt);
+    if (grabbed && isDragMode) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable
+      }
+    }
+  };
+
+  const handleSvgPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    if (isDragMode && !isDragging) return;
+    const pt = toLogicalPoint(e);
+    if (!pt) return;
+    onPointerMove(pt);
+  };
+
+  const handleSvgPointerRelease = (e: PointerEvent<SVGSVGElement>) => {
+    if (!isDragMode) return;
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
+    }
+    onPointerUp();
+  };
+
+  const activeOffTrack =
+    phase === 'playing' && metrics.isOffTrack && (!isDragMode || isDragging);
+
+  const borderGlowClass = activeOffTrack
+    ? 'border-orange-400 ring-4 ring-orange-200/80'
+    : phase === 'completed'
+      ? 'border-emerald-400 ring-4 ring-emerald-200'
+      : isDragMode && isDragging
+        ? 'border-emerald-300 ring-4 ring-emerald-100/80 shadow-xl'
         : 'border-white shadow-xl';
+
+  const cursorClass = isDragMode
+    ? isDragging
+      ? 'cursor-grabbing'
+      : 'cursor-grab'
+    : phase === 'playing'
+      ? 'cursor-none'
+      : 'cursor-pointer';
 
   return (
     <div
@@ -89,17 +149,28 @@ export function TrackCanvas({
         {phase === 'idle' && (
           <div className="bg-white/95 backdrop-blur-sm text-slate-800 px-4 py-1.5 rounded-full shadow-md border-2 border-emerald-300 text-xs sm:text-sm font-extrabold flex items-center gap-2 whitespace-nowrap animate-bounce">
             <span className="w-3 h-3 rounded-full bg-emerald-500" />
-            <span>Encoste o mouse no círculo verde ({stage.mascotEmoji}) para começar!</span>
+            <span>
+              {isDragMode
+                ? `Clique e segure em ${stage.mascotEmoji} para arrastar pela trilha!`
+                : `Encoste o mouse em ${stage.mascotEmoji} para começar o traçado!`}
+            </span>
           </div>
         )}
-        {phase === 'playing' && metrics.isOffTrack && (
+        {isDragMode && phase === 'playing' && !isDragging && (
+          <div className="bg-amber-400 text-amber-950 px-4 py-1.5 rounded-full shadow-md border-2 border-white text-xs sm:text-sm font-extrabold whitespace-nowrap animate-bounce">
+            Segure em {stage.mascotEmoji} novamente para continuar arrastando!
+          </div>
+        )}
+        {activeOffTrack && (
           <div className="bg-orange-500 text-white px-4 py-1.5 rounded-full shadow-md text-xs sm:text-sm font-extrabold whitespace-nowrap">
-            Opa! Volte devagarinho para dentro da trilha!
+            Volte devagarinho para dentro da trilha!
           </div>
         )}
-        {phase === 'playing' && !metrics.isOffTrack && (
+        {phase === 'playing' && !activeOffTrack && (!isDragMode || isDragging) && (
           <div className="bg-white/90 backdrop-blur-sm text-emerald-700 px-4 py-1 rounded-full shadow-sm border border-emerald-200 text-xs font-extrabold whitespace-nowrap">
-            Muito bem! Continue seguindo até {stage.goalEmoji}
+            {isDragMode
+              ? `Isso aí! Continue arrastando até ${stage.goalEmoji}`
+              : `Muito bem! Continue seguindo até ${stage.goalEmoji}`}
           </div>
         )}
       </div>
@@ -107,11 +178,12 @@ export function TrackCanvas({
       <svg
         ref={svgRef}
         viewBox={`0 0 ${ARENA_WIDTH} ${ARENA_HEIGHT}`}
-        onPointerMove={handlePointer}
-        onPointerDown={handlePointer}
-        className={`w-full h-auto block touch-none ${
-          phase === 'playing' ? 'cursor-none' : 'cursor-pointer'
-        }`}
+        onPointerDown={handleSvgPointerDown}
+        onPointerMove={handleSvgPointerMove}
+        onPointerUp={handleSvgPointerRelease}
+        onPointerCancel={handleSvgPointerRelease}
+        onLostPointerCapture={onPointerUp}
+        className={`w-full h-auto block touch-none ${cursorClass}`}
         role="application"
         aria-label={`Arena da fase ${stage.id}: ${stage.title}`}
       >
@@ -131,10 +203,7 @@ export function TrackCanvas({
           </pattern>
         </defs>
 
-        {/* Subtle background texture */}
         <rect width={ARENA_WIDTH} height={ARENA_HEIGHT} fill={`url(#dots-${stage.id})`} />
-
-        {/* Ambient Theme Decorations */}
         <TrackDecorations decorations={stage.decorations} />
 
         {/* Track Shadow */}
@@ -152,7 +221,7 @@ export function TrackCanvas({
         <path
           d={fullPathD}
           fill="none"
-          stroke={phase === 'playing' && metrics.isOffTrack ? '#fb923c' : stage.theme.trackOuter}
+          stroke={activeOffTrack ? '#fb923c' : stage.theme.trackOuter}
           strokeWidth={stage.trackWidth + 12}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -234,7 +303,7 @@ export function TrackCanvas({
         <g transform={`translate(${startPoint.x}, ${startPoint.y})`}>
           {phase === 'idle' && (
             <circle
-              r={Math.max(30, stage.trackWidth * 0.56)}
+              r={Math.max(32, stage.trackWidth * 0.58)}
               fill="rgba(34, 197, 94, 0.35)"
               className="animate-pulse-ring"
               style={{ transformOrigin: '0px 0px' }}
@@ -259,7 +328,7 @@ export function TrackCanvas({
               fontWeight={800}
               fill={stage.theme.isDark ? '#dcfce7' : '#15803d'}
             >
-              INÍCIO
+              {isDragMode ? 'SEGURE AQUI' : 'INÍCIO'}
             </text>
           )}
         </g>
@@ -294,28 +363,31 @@ export function TrackCanvas({
           </text>
         </g>
 
-        {/* Stage 1 Animated Demo Pointer while Idle */}
+        {/* Stage 1 Animated Demo Hand while Idle */}
         {stage.isTutorial && phase === 'idle' && (
           <g
-            transform={`translate(${demoPoint.x}, ${demoPoint.y + 8})`}
-            opacity={0.9}
+            transform={`translate(${demoPoint.x}, ${demoPoint.y + 10})`}
+            opacity={0.92}
             className="pointer-events-none"
           >
-            <circle r={18} fill="rgba(16, 185, 129, 0.2)" />
+            <circle r={18} fill="rgba(16, 185, 129, 0.22)" />
             <text x={4} y={6} textAnchor="middle" dominantBaseline="central" fontSize={28}>
-              👆
+              {isDragMode ? '✊' : '👆'}
             </text>
           </g>
         )}
 
-        {/* Active Mascot Tracking Cursor */}
-        {phase === 'playing' && cursorPoint && (
+        {/* Active Mascot */}
+        {phase === 'playing' && (
           <CursorMascot
-            position={cursorPoint}
+            mode={mode}
+            position={mascotPoint}
             anchorPoint={anchorPoint}
             emoji={stage.mascotEmoji}
             isOffTrack={metrics.isOffTrack}
             isPlaying={phase === 'playing'}
+            isDragging={isDragging}
+            isDarkTheme={stage.theme.isDark}
           />
         )}
       </svg>
