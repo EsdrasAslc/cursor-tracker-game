@@ -1,4 +1,4 @@
-import { BarChart3, Gamepad2, Map, Volume2, VolumeX } from 'lucide-react';
+import { BarChart3, Gamepad2, Keyboard, Map, Volume2, VolumeX } from 'lucide-react';
 import type { ActiveTab, ChildProfile, InputDevice } from '../../types/game';
 import { ActiveChildBadge } from './ActiveChildBadge';
 import { InputDeviceSwitcher } from '../ui/InputDeviceSwitcher';
@@ -18,6 +18,7 @@ interface AppHeaderProps {
 const TABS: { id: ActiveTab; label: string; icon: typeof Map }[] = [
   { id: 'stages', label: 'Fases', icon: Map },
   { id: 'play', label: 'Jogar', icon: Gamepad2 },
+  { id: 'keyboard', label: 'Teclado', icon: Keyboard },
   { id: 'stats', label: 'Estatísticas', icon: BarChart3 },
 ];
 

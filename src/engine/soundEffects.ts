@@ -81,6 +81,17 @@ class SoundEngine {
     this.playTone(440, 0.1, 'sine', 0.1, 0);
     this.playTone(587.33, 0.14, 'sine', 0.1, 0.06);
   }
+
+  playKeyHit(streak = 0) {
+    const semitoneBoost = Math.min(streak, 10);
+    const freq = 523.25 * Math.pow(1.04, semitoneBoost);
+    this.playTone(freq, 0.11, 'sine', 0.12, 0);
+  }
+
+  playWordComplete() {
+    this.playTone(587.33, 0.13, 'triangle', 0.13, 0);
+    this.playTone(783.99, 0.18, 'triangle', 0.13, 0.07);
+  }
 }
 
 export const soundEngine = new SoundEngine();

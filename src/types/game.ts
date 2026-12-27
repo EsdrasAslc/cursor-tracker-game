@@ -161,4 +161,4 @@ export interface CursorTrackerGameProps {
   className?: string;
 }
 
-export type ActiveTab = 'stages' | 'play' | 'stats';
+export type ActiveTab = 'stages' | 'play' | 'keyboard' | 'stats';

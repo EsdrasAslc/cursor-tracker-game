@@ -2,39 +2,49 @@ import { useMemo, useState } from 'react';
 import {
   Download,
   Gamepad2,
+  Keyboard,
+  MousePointer2,
   Star,
   TrendingUp,
   UserCheck,
   Users,
 } from 'lucide-react';
 import type { AttemptRecord, ChildProfile, GameMode } from '../../types/game';
+import type { KeyboardAttemptRecord } from '../../types/keyboard';
 import { buildCsvReport } from '../../services/storageService';
+import { buildKeyboardCsvReport } from '../../services/keyboardStorage';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { ModeSwitcher } from '../game/ModeSwitcher';
 import { KpiCard } from './KpiCard';
 import { ClassComparisonView } from './ClassComparisonView';
 import { ChildEvolutionView } from './ChildEvolutionView';
+import { KeyboardStatsView } from './KeyboardStatsView';
 
 interface StatsDashboardProps {
   childrenList: ChildProfile[];
   attempts: AttemptRecord[];
+  keyboardAttempts?: KeyboardAttemptRecord[];
   classrooms: string[];
   activeChild: ChildProfile | null;
   initialMode?: GameMode;
   onGoPlay: () => void;
+  onGoKeyboard?: () => void;
   onOpenChildSelector: () => void;
 }
 
 export function StatsDashboard({
   childrenList,
   attempts,
+  keyboardAttempts = [],
   classrooms,
   activeChild,
   initialMode = 'trace',
   onGoPlay,
+  onGoKeyboard,
   onOpenChildSelector,
 }: StatsDashboardProps) {
+  const [activityArea, setActivityArea] = useState<'pointer' | 'keyboard'>('pointer');
   const [selectedMode, setSelectedMode] = useState<GameMode>(initialMode);
   const [view, setView] = useState<'class' | 'individual'>('class');
   const [inspectedChildId, setInspectedChildId] = useState<string | null>(
@@ -48,12 +58,17 @@ export function StatsDashboard({
   );
 
   const handleExportCsv = () => {
-    const csv = buildCsvReport(childrenList, attempts);
+    const isKeyboard = activityArea === 'keyboard';
+    const csv = isKeyboard
+      ? buildKeyboardCsvReport(childrenList, keyboardAttempts)
+      : buildCsvReport(childrenList, attempts);
     const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `relatorio-trilha-magica-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `${
+      isKeyboard ? 'relatorio-teclado-qwerty' : 'relatorio-trilha-magica'
+    }-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -102,26 +117,82 @@ export function StatsDashboard({
           >
             Gerenciar Crianças
           </Button>
-          {attempts.length > 0 && (
+          {(activityArea === 'keyboard' ? keyboardAttempts.length > 0 : attempts.length > 0) && (
             <Button
               variant="primary"
               size="sm"
               onClick={handleExportCsv}
               icon={<Download className="w-4 h-4" />}
             >
-              Exportar CSV
+              {activityArea === 'keyboard' ? 'Exportar CSV (Teclado)' : 'Exportar CSV'}
             </Button>
           )}
         </div>
       </div>
 
-      {/* Prominent Mode Switcher for Distinct Mode Statistics */}
-      <div className="space-y-2">
-        <div className="text-xs font-extrabold uppercase tracking-wide text-slate-500 px-1">
-          Estatísticas do Modo
-        </div>
-        <ModeSwitcher mode={selectedMode} onChange={setSelectedMode} variant="cards" />
+      {/* Activity Area Switcher: Pointer (Mouse/Touchpad) vs Keyboard QWERTY */}
+      <div className="inline-flex flex-wrap bg-white p-1.5 rounded-2xl border-2 border-slate-200/80 shadow-sm gap-1">
+        <button
+          type="button"
+          onClick={() => setActivityArea('pointer')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-extrabold transition-all cursor-pointer ${
+            activityArea === 'pointer'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <MousePointer2 className="w-4 h-4" />
+          <span>Mouse e Touchpad</span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[11px] ${
+              activityArea === 'pointer'
+                ? 'bg-white/20 text-white'
+                : 'bg-slate-100 text-slate-500'
+            }`}
+          >
+            {attempts.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActivityArea('keyboard')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-extrabold transition-all cursor-pointer ${
+            activityArea === 'keyboard'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Keyboard className="w-4 h-4" />
+          <span>Teclado QWERTY</span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[11px] ${
+              activityArea === 'keyboard'
+                ? 'bg-white/20 text-white'
+                : 'bg-slate-100 text-slate-500'
+            }`}
+          >
+            {keyboardAttempts.length}
+          </span>
+        </button>
       </div>
+
+      {activityArea === 'keyboard' ? (
+        <KeyboardStatsView
+          childrenList={childrenList}
+          attempts={keyboardAttempts}
+          classrooms={classrooms}
+          activeChild={activeChild}
+          onGoKeyboard={onGoKeyboard ?? onGoPlay}
+        />
+      ) : (
+        <>
+          {/* Prominent Mode Switcher for Distinct Mode Statistics */}
+          <div className="space-y-2">
+            <div className="text-xs font-extrabold uppercase tracking-wide text-slate-500 px-1">
+              Estatísticas do Modo
+            </div>
+            <ModeSwitcher mode={selectedMode} onChange={setSelectedMode} variant="cards" />
+          </div>
 
       {/* Top Overview KPIs (scoped to selected mode) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -219,6 +290,8 @@ export function StatsDashboard({
           selectedChildId={inspectedChildId ?? activeChild?.id ?? childrenList[0]?.id ?? null}
           onSelectChildId={setInspectedChildId}
         />
+      )}
+        </>
       )}
     </section>
   );

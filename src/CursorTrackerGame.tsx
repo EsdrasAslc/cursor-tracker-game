@@ -1,17 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   ActiveTab,
   CursorTrackerGameProps,
   GameMode,
   InputDevice,
 } from './types/game';
+import type { KeyboardAttemptRecord } from './types/keyboard';
 import { STAGES } from './data/stages';
 import { useGameData } from './hooks/useGameData';
 import { useSound } from './hooks/useSound';
+import {
+  loadKeyboardAttempts,
+  saveKeyboardAttempts,
+} from './services/keyboardStorage';
 import { AppHeader } from './components/layout/AppHeader';
 import { ChildSelectorModal } from './components/child/ChildSelectorModal';
 import { StageGrid } from './components/stages/StageGrid';
 import { GameArena } from './components/game/GameArena';
+import { KeyboardModule } from './components/keyboard/KeyboardModule';
 import { StatsDashboard } from './components/stats/StatsDashboard';
 
 /**
@@ -62,6 +68,29 @@ export function CursorTrackerGame({
   });
   const [currentStageId, setCurrentStageId] = useState<number>(1);
   const [childModalOpen, setChildModalOpen] = useState<boolean>(!activeChild);
+  const [keyboardAttempts, setKeyboardAttempts] = useState<KeyboardAttemptRecord[]>(() =>
+    loadKeyboardAttempts()
+  );
+
+  const handleRecordKeyboardAttempt = useCallback((record: KeyboardAttemptRecord) => {
+    setKeyboardAttempts((prev) => {
+      const next = [...prev, record];
+      saveKeyboardAttempts(next);
+      return next;
+    });
+  }, []);
+
+  const handleDeleteChild = useCallback(
+    (childId: string) => {
+      deleteChild(childId);
+      setKeyboardAttempts((prev) => {
+        const next = prev.filter((a) => a.childId !== childId);
+        saveKeyboardAttempts(next);
+        return next;
+      });
+    },
+    [deleteChild]
+  );
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -146,14 +175,25 @@ export function CursorTrackerGame({
           />
         )}
 
+        {activeTab === 'keyboard' && (
+          <KeyboardModule
+            activeChild={activeChild}
+            attempts={keyboardAttempts}
+            onRecordAttempt={handleRecordKeyboardAttempt}
+            onOpenChildSelector={() => setChildModalOpen(true)}
+          />
+        )}
+
         {activeTab === 'stats' && (
           <StatsDashboard
             childrenList={childrenList}
             attempts={attempts}
+            keyboardAttempts={keyboardAttempts}
             classrooms={classrooms}
             activeChild={activeChild}
             initialMode={gameMode}
             onGoPlay={() => setActiveTab('stages')}
+            onGoKeyboard={() => setActiveTab('keyboard')}
             onOpenChildSelector={() => setChildModalOpen(true)}
           />
         )}
@@ -170,7 +210,7 @@ export function CursorTrackerGame({
         classrooms={classrooms}
         onSelectChild={selectChild}
         onCreateChild={createChild}
-        onDeleteChild={deleteChild}
+        onDeleteChild={handleDeleteChild}
       />
     </div>
   );
